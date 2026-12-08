@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AWS Anomaly Detection | Module 1: Weather Data Collection</title>
+
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet"
+          crossorigin="anonymous">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+          rel="stylesheet"
+          crossorigin="anonymous">
+    <!-- Custom Dashboard CSS -->
+    <link th:href="@{/css/dashboard.css}" rel="stylesheet">
+</head>
+<body>
+
+<!-- Top Navigation Bar -->
+<nav class="navbar navbar-expand-lg navbar-dark aws-navbar sticky-top">
+    <div class="container-fluid px-4">
+        <a class="navbar-brand d-flex align-items-center gap-2 fw-semibold" th:href="@{/}">
+            <i class="bi bi-cloud-sun-fill fs-4 text-info"></i>
+            <span>AWS Intelligent Anomaly Detection</span>
+        </a>
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-info text-dark fw-semibold px-3 py-2">
+                <i class="bi bi-database-fill-check me-1"></i>Module 1: Weather Data Collection
+            </span>
+            <span class="badge bg-light text-secondary border px-3 py-2 d-none d-md-inline">
+                Module 2 Architecture Ready
+            </span>
+        </div>
+    </div>
+</nav>
+
+<main class="container-fluid px-4 py-4">
+
+    <!-- Page Header -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-2">
+        <div>
+            <h1 class="h3 fw-bold mb-1 text-dark">Automatic Weather Station (AWS) Data Dashboard</h1>
+            <p class="text-muted mb-0">
+                Upload raw AWS weather CSV files, validate headers and data types, and store readings in MySQL
+                with quality-preservation hooks for downstream anomaly detection.
+            </p>
+        </div>
+        <div>
+            <a th:href="@{/sample-csv}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-download me-1"></i>Download Sample CSV
+            </a>
+        </div>
+    </div>
+
+    <!-- Server-side Notifications -->
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>
+        <span th:text="${successMessage}">Success</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+
+    <div th:if="${warningMessage}" class="alert alert-warning alert-dismissible fade show shadow-sm" role="alert">
+        <div class="d-flex align-items-start">
+            <i class="bi bi-exclamation-triangle-fill me-2 mt-1"></i>
+            <div>
+                <div class="fw-semibold" th:text="${warningMessage}">Partial Import Warning</div>
+                <ul th:if="${rowErrors}" class="mb-0 mt-2 small">
+                    <li th:each="err, stat : ${rowErrors}" th:if="${stat.index < 10}" th:text="${err}">Row error</li>
+                </ul>
+                <div th:if="${rowErrors != null and #lists.size(rowErrors) > 10}" class="small text-muted mt-1">
+                    Showing first 10 row validation errors.
+                </div>
+            </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+
+    <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-x-octagon-fill me-2"></i>
+        <span th:text="${errorMessage}">Error</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+
+    <!-- Client-side Validation Notification -->
+    <div id="clientValidationAlert" class="alert alert-danger d-none shadow-sm" role="alert">
+        <i class="bi bi-exclamation-circle-fill me-2"></i>
+        <span id="clientValidationText"></span>
+    </div>
+
+    <!-- Summary Metric Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="metric-card p-3 h-100 d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Total Imported Records</div>
+                    <div class="fs-3 fw-bold text-dark mt-1" th:text="${summary.totalImportedRecords}">0</div>
+                    <div class="small text-muted">Stored in MySQL</div>
+                </div>
+                <div class="metric-icon bg-primary-subtle text-primary">
+                    <i class="bi bi-table"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="metric-card p-3 h-100 d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Active Stations</div>
+                    <div class="fs-3 fw-bold text-dark mt-1" th:text="${summary.totalStations}">0</div>
+                    <div class="small text-muted">Distinct AWS IDs</div>
+                </div>
+                <div class="metric-icon bg-info-subtle text-info">
+                    <i class="bi bi-broadcast-pin"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="metric-card p-3 h-100 d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">CSV Upload Batches</div>
+                    <div class="fs-3 fw-bold text-dark mt-1" th:text="${summary.totalUploadBatches}">0</div>
+                    <div class="small text-muted" th:if="${summary.latestBatch != null}"
+                         th:text="'Last: ' + ${summary.latestBatch.fileName}">Last upload</div>
+                    <div class="small text-muted" th:if="${summary.latestBatch == null}">No uploads yet</div>
+                </div>
+                <div class="metric-icon bg-success-subtle text-success">
+                    <i class="bi bi-file-earmark-spreadsheet"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="metric-card p-3 h-100 d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Data Preservation</div>
+                    <div class="fs-6 fw-bold text-success mt-1">Raw Mode Active</div>
+                    <div class="small text-muted">Suspicious rows preserved for Module 2</div>
+                </div>
+                <div class="metric-icon bg-warning-subtle text-warning">
+                    <i class="bi bi-shield-check"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Row: CSV Upload + Data Table -->
+    <div class="row g-4">
+
+        <!-- CSV Upload Panel -->
+        <div class="col-12 col-lg-4">
+            <div class="card-panel p-4 h-100">
+                <h2 class="h5 fw-bold mb-1">
+                    <i class="bi bi-cloud-arrow-up text-primary me-2"></i>Upload Weather CSV
+                </h2>
+                <p class="text-muted small mb-3">
+                    Select or drag &amp; drop a <code>.csv</code> file containing AWS sensor readings.
+                </p>
+
+                <form id="csvUploadForm" th:action="@{/upload}" method="post" enctype="multipart/form-data">
+                    <div id="uploadDropzone" class="upload-dropzone text-center mb-3">
+                        <i class="bi bi-filetype-csv fs-1 text-primary d-block mb-2"></i>
+                        <div class="fw-semibold text-dark">Click to browse or drag &amp; drop CSV</div>
+                        <div id="selectedFileName" class="small text-muted mt-1">No CSV file selected yet</div>
+                        <input id="csvFileInput"
+                               name="file"
+                               type="file"
+                               accept=".csv,text/csv"
+                               class="d-none"
+                               required>
+                    </div>
+
+                    <button id="uploadBtn" type="submit" class="btn btn-primary w-100 fw-semibold py-2">
+                        <i class="bi bi-upload me-2"></i>Upload &amp; Import CSV
+                    </button>
+                </form>
+
+                <hr class="my-4">
+
+                <h3 class="h6 fw-bold text-dark mb-2">Required CSV Columns</h3>
+                <div class="d-flex flex-wrap gap-1 mb-3">
+                    <span th:each="col : ${requiredHeaders}" class="code-pill" th:text="${col}">column</span>
+                </div>
+
+                <div class="small text-muted">
+                    <div class="mb-1"><i class="bi bi-clock me-1"></i>Timestamp format: <code>yyyy-MM-dd HH:mm:ss</code></div>
+                    <div class="mb-1"><i class="bi bi-file-earmark-check me-1"></i>Only <code>.csv</code> files (max 10 MB)</div>
+                    <div><i class="bi bi-layers me-1"></i>All imported rows start as <span class="badge bg-secondary-subtle text-secondary">RAW_UNPROCESSED</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Imported Weather Readings Table -->
+        <div class="col-12 col-lg-8">
+            <div class="card-panel p-4 h-100 d-flex flex-column">
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
+                    <div>
+                        <h2 class="h5 fw-bold mb-0">
+                            <i class="bi bi-thermometer-half text-primary me-2"></i>Imported Weather Readings
+                        </h2>
+                        <span class="small text-muted"
+                              th:text="'Showing ' + ${readingsPage.numberOfElements} + ' of ' + ${readingsPage.totalElements} + ' matching record(s)'">
+                            Showing 0 records
+                        </span>
+                    </div>
+
+                    <!-- Search & Page Size Form -->
+                    <form th:action="@{/}" method="get" class="d-flex gap-2 align-items-center">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                            <input type="text"
+                                   name="search"
+                                   class="form-control"
+                                   placeholder="Search Station ID..."
+                                   th:value="${search}">
+                        </div>
+                        <select name="size" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                            <option value="10" th:selected="${currentSize == 10}">10 / page</option>
+                            <option value="25" th:selected="${currentSize == 25}">25 / page</option>
+                            <option value="50" th:selected="${currentSize == 50}">50 / page</option>
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Filter</button>
+                        <a th:if="${!#strings.isEmpty(search)}" th:href="@{/}" class="btn btn-sm btn-outline-secondary">Reset</a>
+                    </form>
+                </div>
+
+                <!-- Responsive Data Table -->
+                <div class="table-responsive flex-grow-1">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Station ID</th>
+                            <th>Timestamp</th>
+                            <th>Temp (&deg;C)</th>
+                            <th>Humidity (%)</th>
+                            <th>Pressure (hPa)</th>
+                            <th>Wind (m/s)</th>
+                            <th>Dir (&deg;)</th>
+                            <th>Rain (mm)</th>
+                            <th>Quality Status</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${readingsPage.empty}">
+                            <td colspan="10" class="text-center py-5 text-muted">
+                                <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                                <span th:if="${#strings.isEmpty(search)}">
+                                    No weather readings imported yet. Upload a CSV file on the left to begin.
+                                </span>
+                                <span th:if="${!#strings.isEmpty(search)}">
+                                    No records matched station filter "<strong th:text="${search}"></strong>".
+                                </span>
+                            </td>
+                        </tr>
+                        <tr th:each="reading : ${readingsPage.content}">
+                            <td class="text-muted" th:text="${reading.id}">1</td>
+                            <td>
+                                <span class="badge bg-primary-subtle text-primary fw-semibold"
+                                      th:text="${reading.stationId}">AWS001</span>
+                            </td>
+                            <td class="text-nowrap"
+                                th:text="${#temporals.format(reading.readingTimestamp, 'yyyy-MM-dd HH:mm:ss')}">
+                                2026-12-01 09:00:00
+                            </td>
+                            <td th:text="${#numbers.formatDecimal(reading.temperature, 1, 1)}">28.5</td>
+                            <td th:text="${#numbers.formatDecimal(reading.humidity, 1, 1)}">65.0</td>
+                            <td th:text="${#numbers.formatDecimal(reading.pressure, 1, 1)}">1012.5</td>
+                            <td th:text="${#numbers.formatDecimal(reading.windSpeed, 1, 1)}">3.2</td>
+                            <td th:text="${#numbers.formatDecimal(reading.windDirection, 1, 0)}">180</td>
+                            <td th:text="${#numbers.formatDecimal(reading.rainfall, 1, 1)}">0.0</td>
+                            <td>
+                                <span class="badge quality-badge bg-secondary-subtle text-secondary border"
+                                      th:text="${reading.qualityStatus}">RAW_UNPROCESSED</span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination Controls -->
+                <nav th:if="${readingsPage.totalPages > 1}" aria-label="Weather readings pagination" class="mt-3 pt-2 border-top">
+                    <ul class="pagination pagination-sm justify-content-end mb-0">
+                        <li class="page-item" th:classappend="${readingsPage.first} ? 'disabled'">
+                            <a class="page-link"
+                               th:href="@{/(page=${readingsPage.number - 1}, size=${currentSize}, search=${search})}">
+                                Previous
+                            </a>
+                        </li>
+
+                        <li class="page-item"
+                            th:each="pageNum : ${#numbers.sequence(0, readingsPage.totalPages - 1)}"
+                            th:if="${pageNum >= readingsPage.number - 2 and pageNum <= readingsPage.number + 2}"
+                            th:classappend="${pageNum == readingsPage.number} ? 'active'">
+                            <a class="page-link"
+                               th:text="${pageNum + 1}"
+                               th:href="@{/(page=${pageNum}, size=${currentSize}, search=${search})}">1</a>
+                        </li>
+
+                        <li class="page-item" th:classappend="${readingsPage.last} ? 'disabled'">
+                            <a class="page-link"
+                               th:href="@{/(page=${readingsPage.number + 1}, size=${currentSize}, search=${search})}">
+                                Next
+                            </a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer class="text-center text-muted small py-3 border-top bg-white mt-4">
+    AI/ML-Based Intelligent Anomaly Detection for Automatic Weather Stations &bull; Spring Boot &amp; MySQL
+</footer>
+
+<!-- Bootstrap 5 JS Bundle -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+        crossorigin="anonymous"></script>
+<!-- Dashboard Script -->
+<script th:src="@{/js/dashboard.js}"></script>
+</body>
+</html>

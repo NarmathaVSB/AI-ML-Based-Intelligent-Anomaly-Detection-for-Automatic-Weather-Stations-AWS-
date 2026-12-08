@@ -1,0 +1,93 @@
+:root {
+    --aws-navy: #0f2942;
+    --aws-blue: #1b6ca8;
+    --aws-teal: #0ea5a4;
+    --aws-bg: #f4f7fb;
+    --aws-card-border: #e2e8f0;
+}
+
+body {
+    background-color: var(--aws-bg);
+    color: #1e293b;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.aws-navbar {
+    background: linear-gradient(135deg, var(--aws-navy) 0%, var(--aws-blue) 100%);
+    box-shadow: 0 2px 10px rgba(15, 41, 66, 0.15);
+}
+
+.metric-card {
+    border: 1px solid var(--aws-card-border);
+    border-radius: 0.85rem;
+    background: #ffffff;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.metric-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(15, 41, 66, 0.08);
+}
+
+.metric-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 0.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+}
+
+.upload-dropzone {
+    border: 2px dashed #94a3b8;
+    border-radius: 0.85rem;
+    background-color: #f8fafc;
+    padding: 1.5rem;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+    cursor: pointer;
+}
+
+.upload-dropzone.dragover {
+    border-color: var(--aws-blue);
+    background-color: #eff6ff;
+}
+
+.card-panel {
+    border: 1px solid var(--aws-card-border);
+    border-radius: 0.85rem;
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgba(15, 41, 66, 0.04);
+}
+
+.table thead th {
+    background-color: #f1f5f9;
+    color: #334155;
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border-bottom: 2px solid #cbd5e1;
+    white-space: nowrap;
+}
+
+.table tbody td {
+    vertical-align: middle;
+    font-size: 0.92rem;
+}
+
+.code-pill {
+    background-color: #f1f5f9;
+    color: #0f172a;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.375rem;
+    padding: 0.15rem 0.45rem;
+    font-family: Consolas, monospace;
+    font-size: 0.8rem;
+}
+
+.quality-badge {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}

@@ -1,0 +1,2 @@
+com\aws\anomaly\controller\WeatherDataControllerTest.class
+com\aws\anomaly\service\WeatherCsvServiceTest.class
